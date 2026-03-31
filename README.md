@@ -381,6 +381,133 @@ Game2Tools+ is a methodology, not a runtime system. No module toggles.
 
 ---
 
+## AI Qualification Framework
+
+Before wrapping AI into any feature, run it through this gate. The question isn't "can AI do this?" — it's "will it execute properly and reliably?"
+
+### The Hard/Soft Rule
+
+AI works when output is **soft**. AI fails when output is **hard**.
+
+| Output type | AI reliability | Examples |
+|-------------|---------------|----------|
+| **Soft** — flavor, text, suggestions, creative | High | NPC dialogue, lore, descriptions, hints |
+| **Firm** — structured but tolerant of variation | Medium | Quest step suggestions, build recommendations |
+| **Hard** — exact numbers, state changes, rules | Low | Damage calculations, economy pricing, movement |
+
+**If the output directly mutates game state → don't use AI.**
+**If the output is displayed as text and a human/player interprets it → AI is fine.**
+
+### The 5 Qualifying Questions
+
+For each feature you're considering AI for, answer these:
+
+**1. What happens when it's wrong?**
+- If wrong = funny/charming → ✅ good candidate (NPC says something weird)
+- If wrong = broken gameplay → ❌ bad candidate (calculates wrong damage)
+- If wrong = exploit/abuse → ❌ dangerous (AI gives free items)
+
+**2. What happens when it's slow?**
+- If 2-second delay is fine → ✅ (NPC thinking before responding)
+- If delay breaks the game loop → ❌ (combat needs tick-perfect responses)
+
+**3. What happens when it's down?**
+- If fallback exists (canned response) → ✅
+- If feature stops working entirely → ❌
+
+**4. Does it need to be deterministic?**
+- Same input can give different outputs → ✅ (dialogue, flavor text)
+- Same input MUST give same output → ❌ (formulas, rules, mechanics)
+
+**5. Does it touch game state?**
+- Read-only (generates text to display) → ✅
+- Write (modifies inventory, HP, position, XP) → ❌ unless heavily sandboxed
+
+### Score It
+
+| Question | ✅ = 1 point | ❌ = 0 points |
+|----------|-------------|--------------|
+| Wrong is harmless? | | |
+| Slow is acceptable? | | |
+| Fallback exists? | | |
+| Non-deterministic is OK? | | |
+| Read-only output? | | |
+
+- **5/5** → Ship it. AI is the right tool.
+- **4/5** → Probably fine. Mitigate the weak point.
+- **3/5** → Risky. Needs careful sandboxing.
+- **2/5 or below** → Don't. Use deterministic code.
+
+### Where AI Belongs in Games
+
+**YES — high-confidence uses:**
+- NPC dialogue and personality
+- Lore/world-building generation (offline or cached)
+- Player help/hints ("how do I get to Varrock?")
+- Examine text generation
+- Quest flavor text
+- Chat moderation
+- Bug report triage
+
+**MAYBE — needs sandboxing:**
+- Quest step generation (AI suggests, human/code validates)
+- Dynamic event descriptions
+- NPC decision-making (within bounded action set)
+- Item description generation
+
+**NO — use deterministic code:**
+- Combat formulas
+- XP calculations
+- Economy/pricing
+- Drop tables
+- Pathfinding
+- Tick timing
+- Rule enforcement
+- Inventory management
+- Any math
+
+### Integration Pattern
+
+When AI qualifies, use this architecture:
+
+```
+Player action → Game engine (deterministic) → AI layer (soft output) → Display
+                     ↓                              ↓
+              State changes happen HERE       Text generation happens HERE
+              (code, formulas, rules)         (flavor, dialogue, personality)
+```
+
+The game engine is the source of truth. AI is a presentation layer. AI never modifies game state directly — it generates text that the engine displays.
+
+**Fallback chain:** AI response → cached response → canned response → generic response. The game must work at every level of this chain.
+
+### Cost Estimation
+
+Before committing to AI in a feature, estimate:
+
+```
+Requests per hour = active_users × actions_per_minute × 60 × ai_trigger_rate
+Tokens per request = prompt_size + response_size
+Cost per hour = requests × tokens × price_per_token
+```
+
+If cost per hour > what you'd pay a writer to pre-write the content → pre-write it instead.
+
+### The OpenScape Example
+
+| Feature | Score | Decision |
+|---------|-------|----------|
+| NPC dialogue | 5/5 | ✅ AI via Discord webhook |
+| Combat damage | 0/5 | ❌ Deterministic formulas |
+| Quest writing | 4/5 | ✅ AI generates, human reviews |
+| Examine text | 5/5 | ✅ AI or cached |
+| Drop tables | 0/5 | ❌ Weighted random code |
+| Player help | 5/5 | ✅ AI chatbot |
+| Economy pricing | 1/5 | ❌ Supply/demand formulas |
+| NPC pathfinding | 0/5 | ❌ A* algorithm |
+
+---
+
 ## Views
 
 | View | Description |
